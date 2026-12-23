@@ -354,7 +354,9 @@ impl PlaybackScheduler {
             let frame = ScheduledFrame {
                 sequence: datagram.sequence.get(),
                 first_sample_index: datagram.first_sample_index.get(),
-                host_presentation_time_ms: datagram.host_presentation_time_ms.get(),
+                // From the current anchor, not the packet: one held through
+                // a pause still carries its pre-pause time.
+                host_presentation_time_ms: host_deadline_ms,
                 samples,
                 concealed: false,
             };
@@ -441,7 +443,7 @@ impl PlaybackScheduler {
             frames.push(ScheduledFrame {
                 sequence,
                 first_sample_index: datagram.first_sample_index.get(),
-                host_presentation_time_ms: datagram.host_presentation_time_ms.get(),
+                host_presentation_time_ms: self.expected_host_presentation_time_ms(sequence),
                 samples,
                 concealed: false,
             });

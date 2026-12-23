@@ -10,6 +10,7 @@
 mod config;
 mod conversion;
 mod diagnostics;
+mod pause;
 mod recording;
 mod scheduling;
 mod sync;

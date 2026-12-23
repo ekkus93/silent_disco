@@ -174,6 +174,21 @@ pub struct JitterBuffer {
     far_future_candidates: BTreeMap<u64, AudioDatagram>,
 }
 
+/// Where a packet's audio lies in its stream, in milliseconds from the
+/// stream's first sample.
+///
+/// Buffered spans are measured on this and not on the packets' presentation
+/// times, because a host pause moves the presentation times of everything
+/// sent after it. Packets held through a pause keep the times they were sent
+/// with, so by presentation time a 4 s pause between two adjacent packets
+/// reads as 4 s of buffered audio: on the A54 every packet sent after a
+/// resume was refused until the held audio had drained, ~1 s of the song.
+fn content_time_ms(datagram: &AudioDatagram) -> u64 {
+    let elapsed_ms = u128::from(datagram.first_sample_index.get()) * 1_000
+        / u128::from(datagram.sample_rate.max(1));
+    u64::try_from(elapsed_ms).unwrap_or(u64::MAX)
+}
+
 impl JitterBuffer {
     /// Creates a jitter buffer for one stream, validating the configured
     /// bounds against this buffer's hard safety ceilings.
@@ -298,9 +313,7 @@ impl JitterBuffer {
             return Ok(());
         }
         if let Some(earliest) = self.packets.values().next() {
-            let earliest_time_ms = earliest.host_presentation_time_ms.get();
-            let candidate_time_ms = datagram.host_presentation_time_ms.get();
-            let span_ms = earliest_time_ms.abs_diff(candidate_time_ms);
+            let span_ms = content_time_ms(earliest).abs_diff(content_time_ms(&datagram));
             if span_ms > self.config.max_buffered_duration_ms {
                 self.statistics.buffered_duration_rejections += 1;
                 return Err(JitterBufferRejection::new(
@@ -432,15 +445,12 @@ impl JitterBuffer {
         }
     }
 
-    /// Presentation-time span, in milliseconds, between the earliest and
-    /// latest currently buffered packets. Zero when fewer than two packets
-    /// are buffered.
+    /// Span of audio, in milliseconds, between the earliest and latest
+    /// currently buffered packets, measured by position in the stream (see
+    /// [`content_time_ms`]). Zero when fewer than two packets are buffered.
     #[must_use]
     pub fn buffered_span_ms(&self) -> u64 {
-        let mut times = self
-            .packets
-            .values()
-            .map(|datagram| datagram.host_presentation_time_ms.get());
+        let mut times = self.packets.values().map(content_time_ms);
         let Some(first) = times.next() else {
             return 0;
         };

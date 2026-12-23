@@ -2131,3 +2131,10 @@ LISTEN 0      64                   [::]:2049             [::]:*           on the
 ## 2026-12-23T10:36:21Z - claude-opus-5-6 - CLAUDE.md refreshed (/init)
 - Added a code map and single-test commands. Corrected stale facts: packet duration is 5 ms, host stream lead is 800 ms, Oboe already consumes the Rust ring, production is v4 QUIC only.
 - Run while checking: the core queue-edit and render_ring tests, and coreSlice.test.ts (all passed; Vitest ran on Node 24, not the pinned 22). No full gate was run. Not committed.
+
+## 2026-12-23T10:48:38Z - claude-opus-5-6 - Pause/resume ~1 s skip: cause found and fixed; A54 re-test still to do
+- Cause (the 2026-11-20 hypothesis was wrong: the held audio did play): the listener jitter buffer measured its buffered span by wire presentation time. Packets held through a pause keep pre-pause times, so every packet sent after the resume looked farther ahead than the buffer bound and was refused until the held ~195 packets drained. Evidence: 6040 datagrams received, 5808 accepted, late=0.
+- Fix: the span is measured by first sample index (jitter_buffer.rs content_time_ms), and scheduled frames take their time from the current anchor (scheduler/engine.rs). The second part also fixes Stop trimming after a resume.
+- The listener's manual.audio.summary line now prints bufferedDuration= (these refusals were counted but never logged).
+- Passed: check-rust.sh, desktop clippy, desktop cargo test --locked, gradlew test lintDebug. Not run: npm run check, instrumentation tests.
+- To do on the A54: pause ~4 s mid-track and 1 s before a boundary; expect 15.00 s tracks, skipped near 0, bufferedDuration=0.

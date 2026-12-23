@@ -163,7 +163,7 @@ fn diagnostics_expose_all_bounded_jitter_rejection_classes() {
     );
     scheduler_config.startup_buffer_target_ms = 0;
     scheduler_config.max_reorder_window = 4;
-    scheduler_config.max_buffered_duration_ms = 100;
+    scheduler_config.max_buffered_duration_ms = 60;
     scheduler_config.concealment_skip_threshold_packets = 3;
     let scheduler = PlaybackScheduler::new(scheduler_config, 0.0).expect("valid scheduler");
     let ring = RenderRing::new(RenderRingConfig {
@@ -187,11 +187,9 @@ fn diagnostics_expose_all_bounded_jitter_rejection_classes() {
     pump.scheduler_mut()
         .submit_packet(datagram(0, 1))
         .expect("baseline accepted");
-    // Inside the reorder window but far enough in presentation time to exceed
-    // this test's deliberately small buffered-duration bound.
-    let mut too_wide = datagram(4, 1);
-    too_wide.host_presentation_time_ms = crate::domain::MonotonicMillis::new(HOST_START_MS + 500);
-    assert!(pump.scheduler_mut().submit_packet(too_wide).is_err());
+    // Inside the reorder window, but 80 ms into the stream: past this test's
+    // deliberately small buffered-duration bound.
+    assert!(pump.scheduler_mut().submit_packet(datagram(4, 1)).is_err());
 
     let diagnostics = pump.diagnostics();
     assert_eq!(diagnostics.wrong_session_rejections, 1);

@@ -135,6 +135,7 @@ internal fun ManualListenerTransportController.logPlaybackSummary(runtime: FfiLi
             "concealed=${diagnostics.concealedPackets} late=${diagnostics.lateRejections} " +
             "duplicate=${diagnostics.duplicateRejections} " +
             "reorderWindow=${diagnostics.reorderWindowRejections} " +
+            "bufferedDuration=${diagnostics.bufferedDurationRejections} " +
             "hardResyncs=${diagnostics.hardResyncSignals} " +
             "(concealment=${diagnostics.concealmentDrivenRebuffers} " +
             "offset=${diagnostics.offsetDrivenRebuffers}) " +
