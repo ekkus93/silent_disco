@@ -1,8 +1,8 @@
 package com.ekkus.silentdisco.preview
 
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.net.toUri
 import com.ekkus.silentdisco.app.AppUiState
 import com.ekkus.silentdisco.app.ConnectionProgressState
 import com.ekkus.silentdisco.app.HostFormState
@@ -32,7 +32,7 @@ import com.ekkus.silentdisco.ui.theme.SilentDiscoTheme
 private const val EDGE_PREVIEW_BACKGROUND = 0xFF0F0E1A
 
 private val edgeAudio = SelectedAudioFile(
-    uri = Uri.parse("content://preview/music/night-mix.flac"),
+    uri = "content://preview/music/night-mix.flac".toUri(),
     displayName = "Night mix.flac",
     mimeType = "audio/flac",
     sizeBytes = 24_000_000L,

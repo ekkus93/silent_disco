@@ -30,6 +30,8 @@ android {
         versionName = "0.1.0"
 
         ndk {
+            // rustAndroidAbis includes x86_64; lint cannot read it through the variable.
+            //noinspection ChromeOsAbiSupport
             abiFilters += rustAndroidAbis
         }
 

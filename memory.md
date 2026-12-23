@@ -2138,3 +2138,7 @@ LISTEN 0      64                   [::]:2049             [::]:*           on the
 - The listener's manual.audio.summary line now prints bufferedDuration= (these refusals were counted but never logged).
 - Passed: check-rust.sh, desktop clippy, desktop cargo test --locked, gradlew test lintDebug. Not run: npm run check, instrumentation tests.
 - To do on the A54: pause ~4 s mid-track and 1 s before a boundary; expect 15.00 s tracks, skipped near 0, bufferedDuration=0.
+
+## 2026-12-23T11:12:33Z - claude-opus-5-6 - Android lint warnings triaged: 25 down to 13
+- Fixed 7 UseKtx warnings; suppressed 5 with reasons (portrait lock is intentional, the x86_64 warning is a false alarm). gradlew test lintDebug passed.
+- Left: 9 GradleDependency (update Oboe alone, with an A54 listening test after the pause/resume re-test; AndroidX separately) and 4 ModifierParameter (for the UI redesign).

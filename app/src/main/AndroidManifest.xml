@@ -50,11 +50,13 @@
         android:roundIcon="@android:drawable/ic_media_play"
         android:supportsRtl="true"
         android:theme="@style/Theme.SilentDisco">
+        <!-- Portrait-only on purpose (05955f51), so lint's orientation advice does not apply. -->
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.SilentDisco">
+            android:theme="@style/Theme.SilentDisco"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -65,6 +67,7 @@
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="portrait"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity"
             tools:replace="android:screenOrientation" />
     </application>
 

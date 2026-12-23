@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 /** Keeps persisted SAF read grants aligned with the live staged-source lifecycle. */
 internal class PersistedAudioReadGrants(
@@ -22,7 +24,7 @@ internal class PersistedAudioReadGrants(
         synchronized(lock) {
             val grants = preferences.getStringSet(ledgerKey, emptySet()).orEmpty().toMutableSet()
             if (grants.add(uri.toString())) {
-                preferences.edit().putStringSet(ledgerKey, grants).apply()
+                preferences.edit { putStringSet(ledgerKey, grants) }
             }
         }
     }
@@ -34,8 +36,9 @@ internal class PersistedAudioReadGrants(
         synchronized(lock) {
             val grants = preferences.getStringSet(ledgerKey, emptySet()).orEmpty().toMutableSet()
             if (grants.remove(uri.toString())) {
-                if (grants.isEmpty()) preferences.edit().remove(ledgerKey).apply()
-                else preferences.edit().putStringSet(ledgerKey, grants).apply()
+                preferences.edit {
+                    if (grants.isEmpty()) remove(ledgerKey) else putStringSet(ledgerKey, grants)
+                }
             }
         }
     }
@@ -44,6 +47,6 @@ internal class PersistedAudioReadGrants(
         val grants = synchronized(lock) {
             preferences.getStringSet(ledgerKey, emptySet()).orEmpty().toList()
         }
-        grants.forEach { grant -> runCatching { release(Uri.parse(grant)) } }
+        grants.forEach { grant -> runCatching { release(grant.toUri()) } }
     }
 }

@@ -1,8 +1,8 @@
 package com.ekkus.silentdisco.preview
 
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.net.toUri
 import com.ekkus.silentdisco.app.AppUiState
 import com.ekkus.silentdisco.app.ConnectionProgressState
 import com.ekkus.silentdisco.app.HostFormState
@@ -36,7 +36,7 @@ import com.ekkus.silentdisco.ui.theme.SilentDiscoTheme
 private const val PREVIEW_BACKGROUND = 0xFF0F0E1A
 
 private val previewAudio = SelectedAudioFile(
-    uri = Uri.parse("content://preview/music/rooftop-set.wav"),
+    uri = "content://preview/music/rooftop-set.wav".toUri(),
     displayName = "Rooftop set.wav",
     mimeType = "audio/wav",
     sizeBytes = 18_500_000L,
