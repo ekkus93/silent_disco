@@ -49,3 +49,4 @@ run_claude*.sh*
 
 # TypeScript incremental build state
 *.tsbuildinfo
+.serena/
