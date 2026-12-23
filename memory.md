@@ -2142,3 +2142,8 @@ LISTEN 0      64                   [::]:2049             [::]:*           on the
 ## 2026-12-23T11:12:33Z - claude-opus-5-6 - Android lint warnings triaged: 25 down to 13
 - Fixed 7 UseKtx warnings; suppressed 5 with reasons (portrait lock is intentional, the x86_64 warning is a false alarm). gradlew test lintDebug passed.
 - Left: 9 GradleDependency (update Oboe alone, with an A54 listening test after the pause/resume re-test; AndroidX separately) and 4 ModifierParameter (for the UI redesign).
+
+## 2026-12-23T14:13:35Z - claude-opus-5-6 - AndroidX updated as far as SDK 36 / AGP 8.9.1 allows
+- AppCompat 1.8.0, Activity 1.13.1, Navigation 2.9.8 (compose and testing). app/gradle.lockfile changed only for these three groups.
+- Held back: Core 1.19+, Lifecycle 2.11+ (compose artifacts) and Navigation 2.10+ need compileSdk 37 and AGP 9.1+. That toolchain upgrade is a separate task; lint keeps listing them (11 warnings left).
+- Passed: full Android gate with --write-locks (17m 47s; 653 unit tests per variant, lint 0 errors). Not run: instrumentation tests, a check of the screens on a device, check-supply-chain.sh.
