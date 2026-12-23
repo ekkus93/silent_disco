@@ -1,8 +1,10 @@
-# CLAUDE.md — `silent_disco`
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project purpose
 
-This repository currently contains an Android proof of concept for an offline silent disco app. It is now undergoing a staged migration toward a cross-platform architecture with:
+Silent Disco is an offline, local-network synchronized-audio system. It began as an Android proof of concept and has been moved in stages to a cross-platform architecture with:
 
 - a shared Rust core for authoritative domain logic, protocol handling, synchronization, audio scheduling, diagnostics, and SQLite persistence;
 - native Android presentation and platform adapters implemented with Kotlin and Jetpack Compose;
@@ -41,12 +43,50 @@ Do not create additional assistant-generated design documents unless they are co
 - Use a narrow **C ABI**, not UniFFI, from real-time platform audio callbacks.
 - Use **Kotlin and Jetpack Compose** for Android presentation and Android platform adapters.
 - Use **Swift and SwiftUI** for the future iOS presentation and Apple platform adapters.
-- Use **Oboe** for Android production playback after the Rust ring-buffer migration reaches that block.
+- Use **Oboe** for Android production playback; its callback consumes the Rust-owned render ring.
 - **BLE is included**, but only for discovery/metadata assistance.
 - Android Wi-Fi Direct may remain as an Android establishment adapter during migration; it must not remain the owner of protocol/domain state.
 - Keep framing bounded, versioned, and explicitly validated.
 - Success means listeners hear the same thing **about 99% of the time** in real-world use.
-- Use a single shared Rust streaming decoder (`symphonia` 0.6.0: WAV/PCM, FLAC, MP3) for all platforms; no fallback to Android `MediaCodec`, HTML audio, Web Audio, or a TypeScript decoder (`docs/DESKTOP_BLOCK18_DECODER_DECISION.md`). Existing Android platform decoding is temporary until shared Block 23 migrates it.
+- Use a single shared Rust streaming decoder (`symphonia` 0.6.0: WAV/PCM, FLAC, MP3) for all platforms; no fallback to Android `MediaCodec`, HTML audio, Web Audio, or a TypeScript decoder (`docs/DESKTOP_BLOCK18_DECODER_DECISION.md`). Android host playback already streams through it (`HostPlaylistStreamController`); do not extend the remaining `MediaCodec` code in `core/audio/AudioDecode.kt`.
+
+## Code map
+
+**Rust core (`rust/silent-disco-core`)**: all domain logic, no platform code.
+- `runtime/actor_runtime/` is the authoritative state machine: one serialized reducer (`state/`, split by event family) takes `CoreCommand`s and platform/transport/storage/audio events, and emits `CoreSnapshot`s plus correlated effects. Adapters execute an effect and report its completion back as an event; they never change domain state themselves.
+- Commands carry `expected_revision` and are refused when the snapshot has moved on. Terminal commands (end, shutdown, revoke) are exempt, and queue edits are checked against the *queue* revision instead, because position updates advance the snapshot revision several times a second.
+- `transport/` has three interchangeable implementations behind the `HostTransportNode`/`ListenerTransportNode` traits: `quic_*` (v4: authenticated, encrypted QUIC with audio and sync as datagrams), `socket/` (legacy plaintext v3 TCP/UDP), and `virtual_transport/` (in-process, for tests and Lab Mode).
+- Production builds host and join **v4 only**. v3 needs the `legacy-v3` feature in `silent-disco-ffi`, or `lab-mode` on desktop. `--all-features` turns v3 on, so a passing test run does not by itself prove production behavior.
+- Host audio path: `audio/decoder` → `packetizer`/`packetizer_worker` (playlist, gapless boundaries) → transport. Listener path: transport → `jitter_buffer` → `scheduler` → `playback_pump` → `render_ring`.
+
+**FFI (`rust/silent-disco-ffi`)**: binding shell with no domain logic. UniFFI handles are the control plane; `audio_abi.rs` is the only module a real-time audio callback may call. Most `socket_*_pcm_tests.rs` files here are end-to-end PCM regressions.
+
+**Android (`app/`)**: `core/rust/` wraps the UniFFI handles (`HostCoreController`, `ManualListenerTransportController`, ...). `MainViewModel` is split into `app/MainViewModel*.kt` extension files and owned `app/controller/` classes. `src/main/cpp` is the Oboe output, which reads the Rust ring through the C ABI. `src/sharedTest` is compiled into both the JVM and instrumentation tests.
+
+**Desktop (`desktop/`)**: `src-tauri` links `silent-disco-core` directly, not through the FFI crate. React calls Tauri commands through `src/core/client.ts` and receives snapshots over a notification channel (`src/core/bridge.ts` → `src/app/coreSlice.ts`). A command receipt means accepted, not done; a refusal by the core arrives as a notification, not as a command error. `src/core/generated/desktop-bindings.ts` is generated from the Rust DTOs: run `npm run bindings:generate` after changing them.
+
+## Running a single test
+
+```bash
+# Rust core: one integration-test file, or unit tests by name
+cd rust
+cargo test -p silent-disco-core --all-features --test host_queue_edit_during_playback
+cargo test -p silent-disco-core --all-features --lib render_ring
+
+# FFI crate: its v3 suites are only built with --all-features
+cargo test -p silent-disco-ffi --all-features <name>
+
+# Desktop Rust
+cd desktop/src-tauri && cargo test --locked --all-features <name>
+
+# Desktop frontend: one file, optionally one test
+cd desktop && npx vitest run src/app/coreSlice.test.ts -t "<name>"
+
+# Android JVM: one class
+./gradlew testDebugUnitTest --tests com.ekkus.silentdisco.core.rust.BusyJoinRetriesTest
+```
+
+`npm run tauri dev` in `desktop/` launches the real desktop app; `npm run dev` serves only the frontend, without a backend. `scripts/check-supply-chain.sh` is a separate CI gate for dependency changes and needs exact tool versions (listed in the script).
 
 ## Rust workspace commands
 
@@ -157,13 +197,13 @@ Kotlin and Rust must not remain competing authoritative owners after a migration
   - 16-bit
   - stereo
   - 48 kHz
-- Planned Rust render-ring format:
+- Rust render-ring format:
   - float32
   - interleaved
   - stereo
   - 48 kHz
-- Initial packet duration target: **20 ms**.
-- Initial startup buffer target: **roughly 400 ms**.
+- Packet duration: **5 ms** (`DEFAULT_PACKET_DURATION_MS`; the original target was 20 ms).
+- Hosts schedule a stream's first packet **800 ms** ahead (desktop `STARTUP_BUFFER_MS`, Android `HOST_STREAM_START_LEAD_MS`; keep them equal). The manual listener's startup buffer is 400 ms.
 - Audio packets must include enough metadata to reconstruct stream order and playback time.
 - Packets must be scheduled using **authoritative host presentation time mapped into local listener time**.
 - Do **not** play packets immediately on arrival.
@@ -257,7 +297,7 @@ Unless the user explicitly changes scope, do not prematurely implement:
 
 ## Ralph Loop workflow
 
-The project is in a release-acceptance / remediation phase, not new Rust-core feature migration. Start from the newest handoff in `docs/` (currently `docs/SILENT_DISCO_CODE_REVIEW_REMEDIATION_HANDOFF_2026-10-28.md`, with the remediation SPEC/TODO dated 2026-10-27). Older context: Block 46 closeout in `docs/SILENT_DISCO_RALPH_HANDOFF_2026-09-14.md` and `docs/CLAUDE_CODE_BLOCK_46_3_HANDOFF_2026-09-16.md`; Blocks 49–52 join defects in `docs/CLAUDE_CODE_HANDOFF_2026-09-16_BLOCK_52.md`.
+The project is in a release-acceptance / remediation phase, not new Rust-core feature migration. For current state, read the newest entries at the end of `memory.md`, then the open items in the 2026-10-27 remediation TODO and the 2026-10-15 gapless-queue TODO; `docs/SILENT_DISCO_ACCEPTANCE_INDEX.md` and the handoffs lag behind both. Background handoff: `docs/SILENT_DISCO_CODE_REVIEW_REMEDIATION_HANDOFF_2026-10-28.md`. Older context: Block 46 closeout in `docs/SILENT_DISCO_RALPH_HANDOFF_2026-09-14.md` and `docs/CLAUDE_CODE_BLOCK_46_3_HANDOFF_2026-09-16.md`; Blocks 49–52 join defects in `docs/CLAUDE_CODE_HANDOFF_2026-09-16_BLOCK_52.md`.
 
 For the Rust migration, use `docs/SILENT_DISCO_RUST_CORE_MIGRATION_TODO.md`:
 

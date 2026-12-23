@@ -2120,3 +2120,14 @@ LISTEN 0      64                   [::]:2049             [::]:*           on the
 - Summing cargo "test result" lines with awk miscounts when two binaries interleave output ("okok"); grep for FAILED instead.
 - Device driving: on the phone's verified-invitation screen, Connect is a content-desc (match text OR content-desc). Under memory pressure AT-SPI is slow, so live edits can land late; check with edit_step.py.
 - svc power stayon usb was set during the run and restored to false.
+
+## 2026-11-20T13:51:20Z - claude-opus-5-5 - Device matrix: pause/resume skips ~1 s on the A54 (stopped to report)
+- AppImage ed9196bd. Evidence: ~/work/silent_disco-evidence/device-matrix-2026-11-20/m1-remove-add/.
+- Pass: remove of an upcoming song + add during playback (A,B,D,E exact, 15.00 s each); add while the last song plays (F,G40,B: B lands exactly at G's end); second-stream re-send (duplicate=40).
+- FAIL: every Pause/Resume loses ~0.97 s at the resume point (listener skipped=193..197, replayedAfterSync 26..50). Same mid-track (A 14.03 s) and 1 s before a boundary (B 14.08 s). The host timeline is right (stop = 30 s + pause). Unconfirmed hypothesis: audio the host sent ahead before the pause keeps its pre-pause presentation times, so the listener skips it after the re-anchored resume.
+- Machine swapping (10 GB swap) makes AT-SPI clicks take 15-20 s. AT-SPI centre coordinates are 31 px above the real ones (title bar); direct xdotool clicks use buttons.txt (Play 222,545 / Pause 312,545 / Stop 404,545 with the window at 120,121).
+- UI finding: the playback card shows the previous stream's position for a not-yet-played song ("A-440.wav 1:09 / --:-- Finished").
+
+## 2026-12-23T10:36:21Z - claude-opus-5-6 - CLAUDE.md refreshed (/init)
+- Added a code map and single-test commands. Corrected stale facts: packet duration is 5 ms, host stream lead is 800 ms, Oboe already consumes the Rust ring, production is v4 QUIC only.
+- Run while checking: the core queue-edit and render_ring tests, and coreSlice.test.ts (all passed; Vitest ran on Node 24, not the pinned 22). No full gate was run. Not committed.
